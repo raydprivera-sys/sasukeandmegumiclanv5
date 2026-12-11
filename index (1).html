@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>The Quiet Hall — Roaming Myths & Sasuke</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #040509;
+    color: #e6e8f0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none;
+  }
+  #game-canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    touch-action: none;
+  }
+  #hud {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+  #top-bar {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .panel {
+    background: rgba(10, 13, 22, 0.82);
+    border: 1px solid rgba(130, 160, 255, 0.25);
+    border-radius: 10px;
+    padding: 8px 12px;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  .stat-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    flex-wrap: wrap;
+  }
+  .badge {
+    padding: 3px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    background: rgba(80, 120, 255, 0.18);
+    border: 1px solid rgba(110, 150, 255, 0.35);
+    color: #b9ceff;
+  }
+  .badge.run {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: rgba(56, 189, 248, 0.5);
+    color: #7dd3fc;
+  }
+  .badge.alert {
+    background: rgba(248, 113, 113, 0.24);
+    border-color: rgba(248, 113, 113, 0.6);
+    color: #fca5a5;
+  }
+  .meter-wrap {
+    margin-top: 6px;
+    width: 230px;
+    max-width: 100%;
+  }
+  .meter-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #cbd5e1;
+    margin-bottom: 2px;
+  }
+  .meter-bg {
+    width: 100%;
+    height: 6px;
+    border-radius: 999px;
+    background: rgba(30, 41, 59, 0.92);
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+  }
+  #hp-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #ef4444, #22c55e);
+    transition: width 0.08s linear;
+  }
+  #stamina-bar-fill {
+    height: 100%;
+    width: 100%;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    transition: width 0.05s linear;
+  }
+  #status-banner {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #e2e8f0;
+  }
+  #controls-hint {
+    max-width: 340px;
+    font-size: 11px;
+    line-height: 1.42;
+    color: #cbd5e1;
+  }
+  #controls-hint strong {
+    color: #f8fafc;
+  }
+  @media (max-width: 768px) {
+    #controls-hint {
+      display: none;
+    }
+  }
+  #crosshair {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 8px;
+    margin-left: -4px;
+    margin-top: -4px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.75);
+    box-shadow: 0 0 8px rgba(147, 197, 253, 0.9);
+    pointer-events: none;
+    z-index: 9;
+  }
+  #prompt-toast {
+    position: fixed;
+    bottom: 165px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(15, 23, 42, 0.92);
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #f8fafc;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+    z-index: 12;
+    white-space: nowrap;
+  }
+  #prompt-toast.visible {
+    opacity: 1;
+  }
+
+  /* Touch & Action Controls */
+  #mobile-controls {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 14;
+    display: none;
+  }
+  #mobile-controls.active {
+    display: block;
+  }
+  #joystick-zone {
+    position: fixed;
+    left: 20px;
+    bottom: 20px;
+    width: 124px;
+    height: 124px;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, 0.58);
+    border: 2px solid rgba(148, 163, 184, 0.35);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #joystick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    margin-top: -24px;
+    border-radius: 50%;
+    background: rgba(99, 102, 241, 0.78);
+    border: 2px solid rgba(224, 231, 255, 0.75);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    pointer-events: none;
+  }
+  #touch-look-zone {
+    position: fixed;
+    top: 85px;
+    right: 0;
+    width: 60vw;
+    height: calc(100vh - 230px);
+    pointer-events: auto;
+    touch-action: none;
+  }
+  #action-buttons {
+    position: fixed;
+    right: 16px;
+    bottom: 20px;
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    gap: 8px;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .touch-btn {
+    padding: 11px 14px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    color: #f8fafc;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    touch-action: none;
+  }
+  .touch-btn.active-toggle {
+    background: rgba(59, 130, 246, 0.65);
+    border-color: #93c5fd;
+    color: #ffffff;
+  }
+  .touch-btn.run-btn {
+    border-color: rgba(56, 189, 248, 0.7);
+    color: #bae6fd;
+  }
+  .touch-btn.light-btn {
+    border-color: rgba(250, 204, 21, 0.7);
+    color: #fef08a;
+  }
+  .touch-btn.flash-btn {
+    border-color: rgba(165, 243, 252, 0.75);
+    color: #cffafe;
+  }
+  .touch-btn.key-btn {
+    border-color: rgba(52, 211, 153, 0.7);
+    color: #a7f3d0;
+  }
+
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 6, 12, 0.88);
+    backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    padding: 20px;
+  }
+  #overlay.hidden {
+    display: none;
+  }
+  .modal-card {
+    max-width: 540px;
+    width: 100%;
+    background: #0d1220;
+    border: 1px solid rgba(129, 140, 248, 0.35);
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    text-align: center;
+  }
+  .modal-card h1 {
+    font-size: 24px;
+    margin-bottom: 8px;
+  }
+  .modal-card p {
+    font-size: 13px;
+    line-height: 1.55;
+    color: #cbd5e1;
+    margin-bottom: 14px;
+  }
+  .feature-list {
+    text-align: left;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #dbeafe;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 10px;
+    padding: 12px 15px;
+    margin-bottom: 18px;
+  }
+  .feature-list li {
+    margin-left: 16px;
+    margin-bottom: 4px;
+  }
+  button.primary-btn {
+    background: linear-gradient(135deg, #3b82f6, #6366f1);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 24px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45);
+  }
+</style>
+</head>
+<body>
+<canvas id="game-canvas"></canvas>
+<div id="crosshair"></div>
+
+<div id="hud">
+  <div id="top-bar">
+    <div class="panel">
+      <div class="stat-row">
+        <span>HP: <strong id="hp-text">100%</strong></span>
+        <span>KEYS: <strong id="keys-count">0 / 5</strong></span>
+        <span id="move-badge" class="badge">WALK</span>
+        <span id="threat-badge" class="badge">ROAMING</span>
+      </div>
+
+      <div class="meter-wrap">
+        <div class="meter-label"><span>HEALTH</span><span id="hp-pct">100%</span></div>
+        <div class="meter-bg"><div id="hp-bar-fill"></div></div>
+      </div>
+
+      <div class="meter-wrap">
+        <div class="meter-label"><span>RUN STAMINA</span><span id="stamina-pct">100%</span></div>
+        <div class="meter-bg"><div id="stamina-bar-fill"></div></div>
+      </div>
+
+      <div id="status-banner">Sasuke (100% DMG), El Silbón (20%), Krampus (20%), Folklore Myth (20%), &amp; Coyote Mimic (20%) are roaming!</div>
+    </div>
+
+    <div id="controls-hint" class="panel">
+      <strong>WASD / Arrows</strong> Move &nbsp;|&nbsp; <strong>Shift</strong> Run<br />
+      <strong>L</strong> Hall Light &nbsp;|&nbsp; <strong>T / Right-Click</strong> Flashlight<br />
+      <strong>E</strong> Grab Key / Exit &nbsp;|&nbsp; <strong>Mouse</strong> Look
+    </div>
+  </div>
+</div>
+
+<div id="prompt-toast"></div>
+
+<div id="mobile-controls">
+  <div id="touch-look-zone"></div>
+  <div id="joystick-zone">
+    <div id="joystick-knob"></div>
+  </div>
+  <div id="action-buttons">
+    <button id="btn-run" class="touch-btn run-btn" type="button">RUN</button>
+    <button id="btn-light" class="touch-btn light-btn active-toggle" type="button">LIGHT</button>
+    <button id="btn-flash" class="touch-btn flash-btn active-toggle" type="button">FLASHLIGHT</button>
+    <button id="btn-interact" class="touch-btn key-btn" type="button">KEY / EXIT</button>
+  </div>
+</div>
+
+<div id="overlay">
+  <div class="modal-card">
+    <h1 id="modal-title">The Quiet Hall — Roaming Hunt</h1>
+    <p id="modal-desc">
+      Sasuke and roaming folklore entities patrol the hall. When one spots you, it chases you down. Collect all 5 keys and escape through the North Gate!
+    </p>
+    <ul class="feature-list">
+      <li><strong>Sasuke (100% Damage):</strong> Strongest pursuer—one hit deals 100% damage and kills you instantly.</li>
+      <li><strong>Roaming Myths &amp; Coyote Mimic (20% Damage Each):</strong> <em>El Silbón</em>, <em>Krampus</em>, a <em>Folklore Myth (Wraith)</em>, and a <em>Coyote Mimic</em> roam freely and chase on sight. Five hits deal 100% total damage and kill you.</li>
+      <li><strong>Run, Hall Light &amp; Flashlight:</strong> Hold or toggle <strong>RUN</strong> to sprint, toggle <strong>LIGHT</strong> for ambient hall illumination, and toggle <strong>FLASHLIGHT</strong> for a forward beam.</li>
+    </ul>
+    <button id="start-btn" class="primary-btn">Start Roaming Hunt</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js";
+
+const CONFIG = {
+  hallWidth: 38,
+  hallDepth: 52,
+  hallHeight: 8.5,
+  wallThickness: 1.0,
+  eyeHeight: 1.95,
+  walkSpeed: 6.2,
+  runSpeed: 10.2,
+  staminaDrain: 28,
+  staminaRegen: 20,
+  totalKeys: 5,
+};
+
+const canvas = document.getElementById("game-canvas");
+const hpTextEl = document.getElementById("hp-text");
+const hpPctEl = document.getElementById("hp-pct");
+const hpBarFillEl = document.getElementById("hp-bar-fill");
+const staminaPctEl = document.getElementById("stamina-pct");
+const staminaBarFillEl = document.getElementById("stamina-bar-fill");
+const keysCountEl = document.getElementById("keys-count");
+const moveBadgeEl = document.getElementById("move-badge");
+const threatBadgeEl = document.getElementById("threat-badge");
+const statusBannerEl = document.getElementById("status-banner");
+const promptToastEl = document.getElementById("prompt-toast");
+const mobileControlsEl = document.getElementById("mobile-controls");
+const joystickZoneEl = document.getElementById("joystick-zone");
+const joystickKnobEl = document.getElementById("joystick-knob");
+const touchLookZoneEl = document.getElementById("touch-look-zone");
+const btnRunEl = document.getElementById("btn-run");
+const btnLightEl = document.getElementById("btn-light");
+const btnFlashEl = document.getElementById("btn-flash");
+const btnInteractEl = document.getElementById("btn-interact");
+const overlayEl = document.getElementById("overlay");
+const modalTitleEl = document.getElementById("modal-title");
+const modalDescEl = document.getElementById("modal-desc");
+const startBtnEl = document.getElementById("start-btn");
+
+const isTouchDevice =
+  "ontouchstart" in window ||
+  navigator.maxTouchPoints > 0 ||
+  window.matchMedia("(pointer: coarse)").matches;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05070e);
+scene.fog = new THREE.FogExp2(0x05070e, 0.022);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 150);
+camera.rotation.order = "YXZ";
+scene.add(camera);
+
+// Hall Light (Toggleable via Light button / L key)
+let hallLightEnabled = true;
+const ambientLight = new THREE.AmbientLight(0x374775, 0.95);
+scene.add(ambientLight);
+
+const hemiLight = new THREE.HemisphereLight(0x64748b, 0x111827, 0.8);
+hemiLight.position.set(0, CONFIG.hallHeight - 0.5, 0);
+scene.add(hemiLight);
+
+const ceilingLights = [];
+const lightCoords = [
+  [-9, CONFIG.hallHeight - 0.4, -15],
+  [9, CONFIG.hallHeight - 0.4, -15],
+  [-9, CONFIG.hallHeight - 0.4, 2],
+  [9, CONFIG.hallHeight - 0.4, 2],
+  [0, CONFIG.hallHeight - 0.4, 18],
+];
+for (const [lx, ly, lz] of lightCoords) {
+  const pt = new THREE.PointLight(0x93c5fd, 16, 26, 1.5);
+  pt.position.set(lx, ly, lz);
+  scene.add(pt);
+  ceilingLights.push(pt);
+}
+
+// Flashlight (Toggleable via Flashlight button / T key / Right-click)
+let flashlightEnabled = true;
+const flashlight = new THREE.SpotLight(0xf8fafc, 34, 34, Math.PI / 5.2, 0.42, 1.2);
+flashlight.position.set(0.25, -0.15, 0);
+const flashlightTarget = new THREE.Object3D();
+flashlightTarget.position.set(0.25, -0.15, -12);
+camera.add(flashlight);
+camera.add(flashlightTarget);
+flashlight.target = flashlightTarget;
+
+function applyLightStates() {
+  ambientLight.intensity = hallLightEnabled ? 0.95 : 0.14;
+  hemiLight.intensity = hallLightEnabled ? 0.8 : 0.08;
+  for (const l of ceilingLights) {
+    l.intensity = hallLightEnabled ? 16 : 0.5;
+  }
+  flashlight.visible = flashlightEnabled;
+
+  btnLightEl.classList.toggle("active-toggle", hallLightEnabled);
+  btnFlashEl.classList.toggle("active-toggle", flashlightEnabled);
+}
+
+// Hall Geometry & Colliders
+const floorMat = new THREE.MeshStandardMaterial({ color: 0x151a26, roughness: 0.68, metalness: 0.2 });
+const wallMat = new THREE.MeshStandardMaterial({ color: 0x1d2436, roughness: 0.8, metalness: 0.12 });
+const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x0e131f, roughness: 0.9, metalness: 0.1 });
+const pillarMat = new THREE.MeshStandardMaterial({ color: 0x262f45, roughness: 0.72, metalness: 0.22 });
+
+const colliders = [];
+function addBoxCollider(cx, cz, w, d) {
+  colliders.push({ minX: cx - w / 2, maxX: cx + w / 2, minZ: cz - d / 2, maxZ: cz + d / 2 });
+}
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.hallWidth, CONFIG.hallDepth), floorMat);
+floor.rotation.x = -Math.PI / 2;
+scene.add(floor);
+
+const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(CONFIG.hallWidth, CONFIG.hallDepth), ceilingMat);
+ceiling.rotation.x = Math.PI / 2;
+ceiling.position.y = CONFIG.hallHeight;
+scene.add(ceiling);
+
+const halfW = CONFIG.hallWidth / 2;
+const halfD = CONFIG.hallDepth / 2;
+const t = CONFIG.wallThickness;
+
+function createWall(x, z, w, d) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, CONFIG.hallHeight, d), wallMat);
+  mesh.position.set(x, CONFIG.hallHeight / 2, z);
+  scene.add(mesh);
+  addBoxCollider(x, z, w, d);
+}
+
+createWall(0, -halfD - t / 2, CONFIG.hallWidth + t * 2, t);
+createWall(0, halfD + t / 2, CONFIG.hallWidth + t * 2, t);
+createWall(-halfW - t / 2, 0, t, CONFIG.hallDepth);
+createWall(halfW + t / 2, 0, t, CONFIG.hallDepth);
+
+const pillars = [
+  [-8, -12, 2.2, 2.2],
+  [8, -12, 2.2, 2.2],
+  [-8, 4, 2.2, 2.2],
+  [8, 4, 2.2, 2.2],
+  [0, -4, 4.0, 1.4],
+  [-12, 15, 2.8, 1.4],
+  [12, 15, 2.8, 1.4],
+];
+for (const [px, pz, pw, pd] of pillars) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(pw, CONFIG.hallHeight, pd), pillarMat);
+  mesh.position.set(px, CONFIG.hallHeight / 2, pz);
+  scene.add(mesh);
+  addBoxCollider(px, pz, pw, pd);
+}
+
+// 5 Keys + North Exit Gate
+const keyPositions = [
+  [-14, -18],
+  [14, -18],
+  [0, -21],
+  [-13, 12],
+  [13, 12],
+];
+const keyMat = new THREE.MeshStandardMaterial({
+  color: 0xfacc15,
+  emissive: 0xeab308,
+  emissiveIntensity: 0.65,
+  metalness: 0.8,
+  roughness: 0.2,
+});
+const keyItems = keyPositions.map(([kx, kz], idx) => {
+  const group = new THREE.Group();
+  group.position.set(kx, 1.15, kz);
+  const head = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.07, 10, 20), keyMat);
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.52, 0.09), keyMat);
+  shaft.position.y = -0.34;
+  const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.09), keyMat);
+  tooth.position.set(0.08, -0.52, 0);
+  group.add(head, shaft, tooth);
+  scene.add(group);
+  return { id: idx, x: kx, z: kz, collected: false, mesh: group };
+});
+
+const exitGateMat = new THREE.MeshStandardMaterial({
+  color: 0x334155,
+  emissive: 0xef4444,
+  emissiveIntensity: 0.5,
+  roughness: 0.4,
+});
+const exitGate = new THREE.Mesh(new THREE.BoxGeometry(4.4, 4.2, 0.45), exitGateMat);
+exitGate.position.set(0, 2.1, -halfD + 0.35);
+scene.add(exitGate);
+
+// Roaming Entities: Sasuke (100% DMG), El Silbon (20%), Krampus (20%), Folklore Myth (20%), Coyote Mimic (20%)
+function makeHumanoidMesh(bodyColor, accentColor, headColor = 0xf1c27d) {
+  const g = new THREE.Group();
+  const torso = new THREE.Mesh(
+    new THREE.BoxGeometry(0.76, 1.15, 0.42),
+    new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.65 })
+  );
+  torso.position.y = 1.38;
+  const head = new THREE.Mesh(
+    new THREE.BoxGeometry(0.48, 0.48, 0.48),
+    new THREE.MeshStandardMaterial({ color: headColor, roughness: 0.6 })
+  );
+  head.position.y = 2.2;
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: accentColor,
+    emissive: accentColor,
+    emissiveIntensity: 1.3,
+  });
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.04), eyeMat);
+  eyeL.position.set(-0.11, 2.22, 0.24);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.04), eyeMat);
+  eyeR.position.set(0.11, 2.22, 0.24);
+  const legL = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.85, 0.28),
+    new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 })
+  );
+  legL.position.set(-0.2, 0.425, 0);
+  const legR = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.85, 0.28),
+    new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.7 })
+  );
+  legR.position.set(0.2, 0.425, 0);
+  g.add(torso, head, eyeL, eyeR, legL, legR);
+  return g;
+}
+
+function makeKrampusMesh() {
+  const g = makeHumanoidMesh(0x2b1414, 0xff4500, 0x3f1d1d);
+  const hornMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.4 });
+  const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.65, 8), hornMat);
+  hornL.position.set(-0.18, 2.68, 0);
+  hornL.rotation.z = 0.22;
+  const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.65, 8), hornMat);
+  hornR.position.set(0.18, 2.68, 0);
+  hornR.rotation.z = -0.22;
+  g.add(hornL, hornR);
+  return g;
+}
+
+function makeCoyoteMimicMesh() {
+  const g = new THREE.Group();
+  const furMat = new THREE.MeshStandardMaterial({ color: 0x786854, roughness: 0.75 });
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.68, 1.35), furMat);
+  body.position.set(0, 0.82, 0);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.36, 0.58), furMat);
+  snout.position.set(0, 1.05, 0.78);
+  const earL = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 6), furMat);
+  earL.position.set(-0.18, 1.42, 0.48);
+  const earR = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.35, 6), furMat);
+  earR.position.set(0.18, 1.42, 0.48);
+  const eyeMat = new THREE.MeshStandardMaterial({
+    color: 0xfacc15,
+    emissive: 0xeab308,
+    emissiveIntensity: 1.35,
+  });
+  const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.05), eyeMat);
+  eyeL.position.set(-0.14, 1.18, 0.98);
+  const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 0.05), eyeMat);
+  eyeR.position.set(0.14, 1.18, 0.98);
+  g.add(body, snout, earL, earR, eyeL, eyeR);
+  return g;
+}
+
+function pickRoamingPoint(x, z) {
+  for (let i = 0; i < 20; i++) {
+    const tx = (Math.random() * 2 - 1) * (halfW - 3.5);
+    const tz = (Math.random() * 2 - 1) * (halfD - 3.5);
+    if (Math.hypot(tx - x, tz - z) > 5.0) {
+      return new THREE.Vector3(tx, 0, tz);
+    }
+  }
+  return new THREE.Vector3(-x, 0, -z);
+}
+
+const roamers = [
+  {
+    name: "Sasuke",
+    damage: 100, // Strongest: 100% damage = instant kill
+    roamSpeed: 4.3,
+    chaseSpeed: 6.7,
+    sightRange: 21.0,
+    attackCooldown: 1.0,
+    cdTimer: 0,
+    chasing: false,
+    mesh: makeHumanoidMesh(0x181c28, 0xef4444, 0xf1c27d),
+    target: new THREE.Vector3(-12, 0, -14),
+  },
+  {
+    name: "El Silbón",
+    damage: 20,
+    roamSpeed: 4.0,
+    chaseSpeed: 5.8,
+    sightRange: 17.5,
+    attackCooldown: 1.25,
+    cdTimer: 0,
+    chasing: false,
+    mesh: makeHumanoidMesh(0x1f2421, 0xa3e635, 0x64748b),
+    target: new THREE.Vector3(12, 0, -12),
+  },
+  {
+    name: "Krampus",
+    damage: 20,
+    roamSpeed: 3.9,
+    chaseSpeed: 5.9,
+    sightRange: 17.0,
+    attackCooldown: 1.25,
+    cdTimer: 0,
+    chasing: false,
+    mesh: makeKrampusMesh(),
+    target: new THREE.Vector3(-12, 0, 12),
+  },
+  {
+    name: "Folklore Myth",
+    damage: 20,
+    roamSpeed: 3.8,
+    chaseSpeed: 5.6,
+    sightRange: 16.5,
+    attackCooldown: 1.3,
+    cdTimer: 0,
+    chasing: false,
+    mesh: makeHumanoidMesh(0x231942, 0xc084fc, 0x94a3b8),
+    target: new THREE.Vector3(12, 0, 14),
+  },
+  {
+    name: "Coyote Mimic",
+    damage: 20,
+    roamSpeed: 4.5,
+    chaseSpeed: 6.3,
+    sightRange: 18.0,
+    attackCooldown: 1.15,
+    cdTimer: 0,
+    chasing: false,
+    mesh: makeCoyoteMimicMesh(),
+    target: new THREE.Vector3(0, 0, 0),
+  },
+];
+
+const initialSpawns = [
+  [0, -8],
+  [-13, -15],
+  [13, -15],
+  [-13, 14],
+  [13, 14],
+];
+for (let i = 0; i < roamers.length; i++) {
+  const [sx, sz] = initialSpawns[i];
+  roamers[i].mesh.position.set(sx, 0, sz);
+  roamers[i].target = pickRoamingPoint(sx, sz);
+  scene.add(roamers[i].mesh);
+}
+
+// Player & Controls State
+const keysPressed = new Set();
+let joyX = 0;
+let joyY = 0;
+let joyTouchId = null;
+let lookTouchId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+
+let yaw = 0;
+let pitch = 0;
+let hp = 100;
+let stamina = 100;
+let runHeld = false;
+let runToggle = false;
+let keysCollected = 0;
+let gameMode = "menu";
+
+const playerPos = new THREE.Vector3(0, CONFIG.eyeHeight, 21);
+
+function setToast(msg) {
+  if (!msg) {
+    promptToastEl.classList.remove("visible");
+    return;
+  }
+  promptToastEl.textContent = msg;
+  promptToastEl.classList.add("visible");
+}
+
+function updateHpHud() {
+  const clamped = Math.max(0, Math.min(100, Math.round(hp)));
+  hpTextEl.textContent = `${clamped}%`;
+  hpPctEl.textContent = `${clamped}%`;
+  hpBarFillEl.style.width = `${clamped}%`;
+}
+
+function endGame(won, reason) {
+  gameMode = won ? "victory" : "gameover";
+  mobileControlsEl.classList.remove("active");
+  if (document.pointerLockElement === canvas) {
+    document.exitPointerLock();
+  }
+  modalTitleEl.textContent = won ? "You Escaped The Quiet Hall!" : "YOU WERE KILLED";
+  modalDescEl.textContent = reason;
+  startBtnEl.textContent = "Play Again";
+  overlayEl.classList.remove("hidden");
+  setToast("");
+}
+
+function resetGame() {
+  hp = 100;
+  stamina = 100;
+  runHeld = false;
+  runToggle = false;
+  btnRunEl.classList.remove("active-toggle");
+  updateHpHud();
+
+  keysCollected = 0;
+  keysCountEl.textContent = `0 / ${CONFIG.totalKeys}`;
+  for (const item of keyItems) {
+    item.collected = false;
+    item.mesh.visible = true;
+  }
+  exitGateMat.emissive.setHex(0xef4444);
+
+  hallLightEnabled = true;
+  flashlightEnabled = true;
+  applyLightStates();
+
+  joyX = 0;
+  joyY = 0;
+  joyTouchId = null;
+  lookTouchId = null;
+  joystickKnobEl.style.transform = "translate(0px, 0px)";
+
+  playerPos.set(0, CONFIG.eyeHeight, 21);
+  yaw = 0;
+  pitch = 0;
+  camera.position.copy(playerPos);
+  camera.rotation.set(0, 0, 0);
+
+  for (let i = 0; i < roamers.length; i++) {
+    const [sx, sz] = initialSpawns[i];
+    roamers[i].mesh.position.set(sx, 0, sz);
+    roamers[i].chasing = false;
+    roamers[i].cdTimer = 0;
+    roamers[i].target = pickRoamingPoint(sx, sz);
+  }
+
+  gameMode = "playing";
+  overlayEl.classList.add("hidden");
+  if (isTouchDevice) {
+    mobileControlsEl.classList.add("active");
+  } else {
+    canvas.requestPointerLock?.();
+  }
+}
+
+startBtnEl.addEventListener("click", () => resetGame());
+
+canvas.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  if (gameMode === "playing") {
+    flashlightEnabled = !flashlightEnabled;
+    applyLightStates();
+  }
+});
+
+canvas.addEventListener("click", () => {
+  if (!isTouchDevice && gameMode === "playing" && document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock?.();
+  }
+});
+
+window.addEventListener("mousemove", (e) => {
+  if (gameMode !== "playing" || document.pointerLockElement !== canvas) return;
+  const sensitivity = 0.0022;
+  yaw -= e.movementX * sensitivity;
+  pitch -= e.movementY * sensitivity;
+  pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+});
+
+// Touch Joystick
+joystickZoneEl.addEventListener(
+  "touchstart",
+  (e) => {
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    joyTouchId = touch.identifier;
+    updateJoystick(touch.clientX, touch.clientY);
+  },
+  { passive: false }
+);
+joystickZoneEl.addEventListener(
+  "touchmove",
+  (e) => {
+    e.preventDefault();
+    for (const touch of e.changedTouches) {
+      if (touch.identifier === joyTouchId) updateJoystick(touch.clientX, touch.clientY);
+    }
+  },
+  { passive: false }
+);
+function resetJoystick(e) {
+  for (const touch of e.changedTouches) {
+    if (touch.identifier === joyTouchId) {
+      joyTouchId = null;
+      joyX = 0;
+      joyY = 0;
+      joystickKnobEl.style.transform = "translate(0px, 0px)";
+    }
+  }
+}
+joystickZoneEl.addEventListener("touchend", resetJoystick);
+joystickZoneEl.addEventListener("touchcancel", resetJoystick);
+
+function updateJoystick(clientX, clientY) {
+  const rect = joystickZoneEl.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const maxR = rect.width * 0.36;
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  joystickKnobEl.style.transform = `translate(${dx}px, ${dy}px)`;
+  joyX = dx / maxR;
+  joyY = -dy / maxR;
+}
+
+// Touch Look
+touchLookZoneEl.addEventListener(
+  "touchstart",
+  (e) => {
+    e.preventDefault();
+    const touch = e.changedTouches[0];
+    lookTouchId = touch.identifier;
+    lastLookX = touch.clientX;
+    lastLookY = touch.clientY;
+  },
+  { passive: false }
+);
+touchLookZoneEl.addEventListener(
+  "touchmove",
+  (e) => {
+    e.preventDefault();
+    for (const touch of e.changedTouches) {
+      if (touch.identifier === lookTouchId) {
+        const dx = touch.clientX - lastLookX;
+        const dy = touch.clientY - lastLookY;
+        lastLookX = touch.clientX;
+        lastLookY = touch.clientY;
+        const touchSens = 0.0052;
+        yaw -= dx * touchSens;
+        pitch -= dy * touchSens;
+        pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, pitch));
+      }
+    }
+  },
+  { passive: false }
+);
+function resetLookTouch(e) {
+  for (const touch of e.changedTouches) {
+    if (touch.identifier === lookTouchId) lookTouchId = null;
+  }
+}
+touchLookZoneEl.addEventListener("touchend", resetLookTouch);
+touchLookZoneEl.addEventListener("touchcancel", resetLookTouch);
+
+// Mobile & Desktop Buttons
+btnRunEl.addEventListener("touchstart", (e) => {
+  e.preventDefault();
+  runToggle = !runToggle;
+  btnRunEl.classList.toggle("active-toggle", runToggle);
+});
+btnLightEl.addEventListener("touchstart", (e) => {
+  e.preventDefault();
+  hallLightEnabled = !hallLightEnabled;
+  applyLightStates();
+});
+btnFlashEl.addEventListener("touchstart", (e) => {
+  e.preventDefault();
+  flashlightEnabled = !flashlightEnabled;
+  applyLightStates();
+});
+btnInteractEl.addEventListener("touchstart", (e) => {
+  e.preventDefault();
+  if (gameMode === "playing") handleInteract();
+});
+
+window.addEventListener("keydown", (e) => {
+  keysPressed.add(e.code);
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") runHeld = true;
+  if (gameMode !== "playing") return;
+  if (e.code === "KeyL") {
+    hallLightEnabled = !hallLightEnabled;
+    applyLightStates();
+  }
+  if (e.code === "KeyT") {
+    flashlightEnabled = !flashlightEnabled;
+    applyLightStates();
+  }
+  if (e.code === "KeyE") handleInteract();
+});
+
+window.addEventListener("keyup", (e) => {
+  keysPressed.delete(e.code);
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") runHeld = false;
+});
+
+function resolveWorldCollisions(pos, radius = 0.55) {
+  pos.x = Math.max(-halfW + radius, Math.min(halfW - radius, pos.x));
+  pos.z = Math.max(-halfD + radius, Math.min(halfD - radius, pos.z));
+  for (const box of colliders) {
+    const closestX = Math.max(box.minX, Math.min(pos.x, box.maxX));
+    const closestZ = Math.max(box.minZ, Math.min(pos.z, box.maxZ));
+    const dx = pos.x - closestX;
+    const dz = pos.z - closestZ;
+    const distSq = dx * dx + dz * dz;
+    if (distSq < radius * radius) {
+      const dist = Math.sqrt(distSq) || 0.001;
+      const push = radius - dist;
+      pos.x += (dx / dist) * push;
+      pos.z += (dz / dist) * push;
+    }
+  }
+}
+
+function handleInteract() {
+  for (const item of keyItems) {
+    if (!item.collected && Math.hypot(playerPos.x - item.x, playerPos.z - item.z) < 2.3) {
+      item.collected = true;
+      item.mesh.visible = false;
+      keysCollected += 1;
+      keysCountEl.textContent = `${keysCollected} / ${CONFIG.totalKeys}`;
+      if (keysCollected >= CONFIG.totalKeys) {
+        exitGateMat.emissive.setHex(0x22c55e);
+        statusBannerEl.textContent = "All 5 keys collected! Escape through the North Gate!";
+      } else {
+        statusBannerEl.textContent = `Collected key (${keysCollected}/${CONFIG.totalKeys}).`;
+      }
+      return;
+    }
+  }
+}
+
+let lastTime = performance.now();
+
+function update(dt) {
+  if (gameMode !== "playing") return;
+
+  let moveForward = joyY;
+  let moveRight = joyX;
+  if (keysPressed.has("KeyW") || keysPressed.has("ArrowUp")) moveForward += 1;
+  if (keysPressed.has("KeyS") || keysPressed.has("ArrowDown")) moveForward -= 1;
+  if (keysPressed.has("KeyD") || keysPressed.has("ArrowRight")) moveRight += 1;
+  if (keysPressed.has("KeyA") || keysPressed.has("ArrowLeft")) moveRight -= 1;
+
+  const forwardVec = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+  const rightVec = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+  const wishDir = new THREE.Vector3()
+    .addScaledVector(forwardVec, moveForward)
+    .addScaledVector(rightVec, moveRight);
+
+  const isMoving = wishDir.lengthSq() > 0.001;
+  if (isMoving && wishDir.length() > 1) wishDir.normalize();
+
+  const wantsRun = (runHeld || runToggle) && isMoving && stamina > 2;
+  if (wantsRun) {
+    stamina = Math.max(0, stamina - CONFIG.staminaDrain * dt);
+    if (stamina <= 0 && runToggle) {
+      runToggle = false;
+      btnRunEl.classList.remove("active-toggle");
+    }
+  } else {
+    stamina = Math.min(100, stamina + CONFIG.staminaRegen * dt);
+  }
+
+  const speed = wantsRun ? CONFIG.runSpeed : CONFIG.walkSpeed;
+  playerPos.x += wishDir.x * speed * dt;
+  playerPos.z += wishDir.z * speed * dt;
+  resolveWorldCollisions(playerPos, 0.55);
+
+  camera.position.copy(playerPos);
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+
+  moveBadgeEl.textContent = wantsRun ? "RUNNING" : "WALK";
+  moveBadgeEl.className = wantsRun ? "badge run" : "badge";
+
+  const stamRound = Math.round(stamina);
+  staminaPctEl.textContent = `${stamRound}%`;
+  staminaBarFillEl.style.width = `${stamRound}%`;
+
+  // Key pickup prompt & auto-collect if stepped directly over
+  let nearPrompt = "";
+  for (const item of keyItems) {
+    if (!item.collected) {
+      const d = Math.hypot(playerPos.x - item.x, playerPos.z - item.z);
+      if (d < 1.35) {
+        item.collected = true;
+        item.mesh.visible = false;
+        keysCollected += 1;
+        keysCountEl.textContent = `${keysCollected} / ${CONFIG.totalKeys}`;
+        if (keysCollected >= CONFIG.totalKeys) {
+          exitGateMat.emissive.setHex(0x22c55e);
+          statusBannerEl.textContent = "All 5 keys collected! Escape through the North Gate!";
+        } else {
+          statusBannerEl.textContent = `Collected key (${keysCollected}/${CONFIG.totalKeys}).`;
+        }
+      } else if (d < 2.4) {
+        nearPrompt = "Grab Key [E]";
+      }
+    }
+  }
+  setToast(nearPrompt);
+
+  if (keysCollected >= CONFIG.totalKeys) {
+    const distGate = Math.hypot(playerPos.x - 0, playerPos.z - (-halfD + 0.35));
+    if (distGate < 2.8) {
+      endGame(true, "You collected all 5 keys and escaped the roaming hunt!");
+      return;
+    }
+  }
+
+  // Update Roaming Entities: Roam -> See You -> Chase -> Hit Kills You
+  let anyChasing = false;
+  let activeChaserName = "";
+
+  for (const r of roamers) {
+    if (r.cdTimer > 0) r.cdTimer = Math.max(0, r.cdTimer - dt);
+
+    const dxP = playerPos.x - r.mesh.position.x;
+    const dzP = playerPos.z - r.mesh.position.z;
+    const distP = Math.hypot(dxP, dzP);
+
+    if (distP <= r.sightRange) {
+      r.chasing = true;
+    } else if (distP > r.sightRange * 1.45) {
+      r.chasing = false;
+    }
+
+    if (r.chasing) {
+      anyChasing = true;
+      activeChaserName = r.name;
+      if (distP > 0.05) {
+        r.mesh.position.x += (dxP / distP) * r.chaseSpeed * dt;
+        r.mesh.position.z += (dzP / distP) * r.chaseSpeed * dt;
+        r.mesh.rotation.y = Math.atan2(dxP, dzP);
+      }
+    } else {
+      const dxT = r.target.x - r.mesh.position.x;
+      const dzT = r.target.z - r.mesh.position.z;
+      const distT = Math.hypot(dxT, dzT);
+      if (distT < 1.3) {
+        r.target = pickRoamingPoint(r.mesh.position.x, r.mesh.position.z);
+      } else {
+        r.mesh.position.x += (dxT / distT) * r.roamSpeed * dt;
+        r.mesh.position.z += (dzT / distT) * r.roamSpeed * dt;
+        r.mesh.rotation.y = Math.atan2(dxT, dzT);
+      }
+    }
+
+    // Hit detection: Sasuke deals 100% damage, others deal 20% damage; 0 HP kills you
+    if (distP <= 1.35 && r.cdTimer <= 0) {
+      r.cdTimer = r.attackCooldown;
+      hp = Math.max(0, hp - r.damage);
+      updateHpHud();
+
+      if (hp <= 0) {
+        endGame(false, `${r.name} hit you (${r.damage}% damage) and killed you!`);
+        return;
+      } else {
+        statusBannerEl.textContent = `${r.name} hit you for ${r.damage}% damage! HP left: ${Math.round(hp)}%`;
+      }
+    }
+  }
+
+  if (anyChasing) {
+    threatBadgeEl.textContent = `CHASING: ${activeChaserName.toUpperCase()}`;
+    threatBadgeEl.className = "badge alert";
+  } else {
+    threatBadgeEl.textContent = "ROAMING";
+    threatBadgeEl.className = "badge";
+  }
+
+  const nowSec = performance.now() * 0.001;
+  for (const item of keyItems) {
+    if (!item.collected) {
+      item.mesh.rotation.y = nowSec * 2.2 + item.id;
+      item.mesh.position.y = 1.15 + Math.sin(nowSec * 3 + item.id) * 0.14;
+    }
+  }
+}
+
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+  update(dt);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+applyLightStates();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
